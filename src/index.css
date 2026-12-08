@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Playfair Display", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --color-burgundy: #861E2D;
+  --color-wine: #5B101B;
+  --color-gold: #D4AF37;
+  --color-warmwhite: #FAF9F6;
+  --color-charcoal: #202020;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: #202020;
+    background-color: #FAF9F6;
+  }
+
+  h1, h2, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

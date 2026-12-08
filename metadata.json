@@ -1,0 +1,6 @@
+{
+  "name": "BM Tours & Travels",
+  "description": "Premium cab booking and travel service in Coimbatore, Tamil Nadu. Local city rides, outstation cabs, airport transfers, corporate travel, and South India tourist packages.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

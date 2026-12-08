@@ -1,0 +1,118 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useMapsLibrary } from '@vis.gl/react-google-maps';
+
+export interface UseAutocompleteSuggestionsReturn {
+  suggestions: google.maps.places.AutocompleteSuggestion[];
+  isLoading: boolean;
+  error: Error | null;
+  resetSession: () => void;
+}
+
+/**
+ * Fetches debounced Places API (New) autocomplete predictions biased toward India,
+ * using AutocompleteSessionToken reuse and request-key deduplication.
+ */
+export function useAutocompleteSuggestions(
+  inputString: string,
+  enabled: boolean
+): UseAutocompleteSuggestionsReturn {
+  const placesLib = useMapsLibrary('places');
+
+  const sessionTokenRef =
+    useRef<google.maps.places.AutocompleteSessionToken | null>(null);
+  const lastFetchedKeyRef = useRef<string | null>(null);
+
+  const [suggestions, setSuggestions] = useState<
+    google.maps.places.AutocompleteSuggestion[]
+  >([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<Error | null>(null);
+
+  const trimmed = inputString.trim();
+
+  useEffect(() => {
+    if (!placesLib || !enabled || trimmed.length < 3) {
+      if (trimmed.length < 3) {
+        lastFetchedKeyRef.current = null;
+        setSuggestions((prev) => (prev.length > 0 ? [] : prev));
+        setIsLoading(false);
+        setError(null);
+      }
+      return;
+    }
+
+    const requestKey = trimmed.toLowerCase();
+    if (lastFetchedKeyRef.current === requestKey) return;
+
+    let cancelled = false;
+    let completed = false;
+
+    const timerId = window.setTimeout(() => {
+      if (cancelled) return;
+      lastFetchedKeyRef.current = requestKey;
+
+      const { AutocompleteSessionToken, AutocompleteSuggestion } = placesLib;
+      if (!sessionTokenRef.current) {
+        sessionTokenRef.current = new AutocompleteSessionToken();
+      }
+
+      const request: google.maps.places.AutocompleteRequest = {
+        input: trimmed,
+        includedRegionCodes: ['in'],
+        language: 'en',
+        region: 'IN',
+        sessionToken: sessionTokenRef.current,
+      };
+
+      setIsLoading(true);
+      setError(null);
+
+      AutocompleteSuggestion.fetchAutocompleteSuggestions(request)
+        .then((res) => {
+          if (cancelled) return;
+          completed = true;
+          setSuggestions(res.suggestions.slice(0, 5));
+          setIsLoading(false);
+        })
+        .catch((err: unknown) => {
+          if (cancelled) return;
+          completed = true;
+          setSuggestions([]);
+          setIsLoading(false);
+          const msg = err instanceof Error ? err.message : String(err);
+          if (
+            msg.includes('RESOURCE_EXHAUSTED') ||
+            msg.includes('OVER_QUERY_LIMIT') ||
+            msg.includes('429')
+          ) {
+            window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
+          }
+          setError(err instanceof Error ? err : new Error(msg));
+        });
+    }, 320);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timerId);
+      if (!completed && lastFetchedKeyRef.current === requestKey) {
+        lastFetchedKeyRef.current = null;
+        setIsLoading(false);
+      }
+    };
+  }, [placesLib, trimmed, enabled]);
+
+  const resetSession = useCallback(() => {
+    sessionTokenRef.current = null;
+    lastFetchedKeyRef.current = null;
+    setSuggestions([]);
+    setError(null);
+    setIsLoading(false);
+  }, []);
+
+  return {
+    suggestions,
+    isLoading,
+    error,
+    resetSession,
+  };
+}
